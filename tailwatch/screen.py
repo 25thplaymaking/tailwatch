@@ -149,7 +149,7 @@ def screen_market(s: Screen) -> None:
 def screen_info(s: Screen, info: dict | None) -> None:
     src = SRC_INFO.format(pool=s.pool[:4] + "…")
     if info is None:
-        s.add("info", "no_info", "CoinGecko has no safety data for this token yet (too new to be indexed).", src)
+        s.add("info", "no_info", "CoinGecko returned no safety data for this token (often because it is minutes old).", src)
         return
     if info.get("is_honeypot") == "yes":
         s.add("high", "honeypot", "CoinGecko flags this token as a honeypot: buyers may not be able to sell.", src)

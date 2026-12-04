@@ -77,23 +77,26 @@ def _side(pool_attrs: dict, rel: dict, token: str) -> float | None:
 
 def cmd_grade(cfg: config.Settings, store: Store, hours: float, dry_run: bool) -> None:
     cg = CoinGecko(cfg.coingecko_plan, cfg.coingecko_key)
-    due = store.due_for_grading(hours)
-    if not due:
+    results = []
+    for _ in range(20):  # up to 600 calls per run, 30 per CoinGecko request
+        due = store.due_for_grading(hours)
+        if not due:
+            break
+        body = cg.pools_multi([c["pool"] for c in due])
+        live = {item["attributes"]["address"]: item for item in body.get("data", [])}
+        for call in due:
+            item = live.get(call["pool"])
+            if item:
+                a = item["attributes"]
+                price = _side(a, item.get("relationships", {}), call["token"])
+                reserve = float(a.get("reserve_in_usd") or 0)
+            else:
+                price = reserve = None
+            results.append(store.grade(call, price, reserve))
+    if not results:
         print(f"Nothing to grade: no calls older than {hours:g} h are waiting.")
         print("\n".join(brief.track_lines(store.track_record())))
         return
-    body = cg.pools_multi([c["pool"] for c in due])
-    live = {item["attributes"]["address"]: item for item in body.get("data", [])}
-    results = []
-    for call in due:
-        item = live.get(call["pool"])
-        if item:
-            a = item["attributes"]
-            price = _side(a, item.get("relationships", {}), call["token"])
-            reserve = float(a.get("reserve_in_usd") or 0)
-        else:
-            price = reserve = None
-        results.append(store.grade(call, price, reserve))
     markdown = brief.grade_markdown(results, store.track_record())
     _deliver(cfg, "grade", markdown, discord.text_payload(markdown), dry_run)
     print("\n" + markdown)

@@ -132,11 +132,17 @@ def scan_markdown(screens: list[dict], summary: str, summary_how: str, calls: in
 
 def grade_markdown(results: list[dict], record: dict) -> str:
     lines = ["# Tailwatch scorecard", ""]
-    for r in results:
+    collapsed = sum(r["collapsed"] for r in results)
+    lines += [f"Graded {len(results)} calls this run; {collapsed} of those pools collapsed.", ""]
+    # Flagged pools first, then the rest; cap the list so a Discord post stays short.
+    shown = sorted(results, key=lambda r: (r["verdict"] != "HIGH RISK", not r["collapsed"]))[:15]
+    for r in shown:
         outcome = "collapsed" if r["collapsed"] else "still standing"
         extra = f" ({r['note']})" if r["note"] else (
             f": price {r['price_change_pct']:+.0f}%, liquidity {r['reserve_change_pct']:+.0f}%")
         lines.append(f"- {r['symbol']}: called **{r['verdict']}**, {r['hours']:.0f} h later {outcome}{extra}")
+    if len(results) > len(shown):
+        lines.append(f"- and {len(results) - len(shown)} more")
     lines += ["", *track_lines(record), "", "---", ATTRIBUTION, ""]
     return "\n".join(lines)
 
